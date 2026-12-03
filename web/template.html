@@ -151,10 +151,12 @@ tr.excl td{color:var(--muted);font-style:italic}
 .elev-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
 .elev-h h3{margin:0;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .elev-sub{font-size:12px;color:var(--ink-2)}
+.elev-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:12px;color:var(--ink-2)}
+.seg.seg-s button{padding:4px 10px;font-size:12px}
 #elevchart{width:100%}
 .elev-leg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:11.5px;color:var(--ink-2)}
-.elev-leg .sw{display:flex}.elev-leg .sw span{display:block;width:34px;height:9px}
-.elev-leg .ticks{display:flex;font-variant-numeric:tabular-nums}.elev-leg .ticks span{width:34px;font-size:10.5px;transform:translateX(-5px);white-space:nowrap}
+.elev-leg .sw{display:flex}.elev-leg .sw span{display:block;width:42px;height:9px}
+.elev-leg .ticks{display:flex;font-variant-numeric:tabular-nums}.elev-leg .ticks span{width:42px;font-size:10.5px;transform:translateX(-5px);white-space:nowrap}
 .subs h3{margin:0 0 6px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .tblwrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
@@ -223,6 +225,13 @@ tr.row td:first-child{color:var(--accent);font-weight:600}
       </div>
       <section class="elev fsbox" id="elevbox" aria-label="SWE volume by elevation band">
         <div class="elev-h"><h3 id="elevtitle">SWE volume by elevation band</h3><span class="elev-r"><span class="elev-sub" id="elevsub"></span><span class="vtools" id="elevtools" role="toolbar" aria-label="Elevation chart tools"></span></span></div>
+        <div class="elev-ctl"><span id="eper-l">Colour bars by change over</span>
+          <div class="seg seg-s" role="group" aria-labelledby="eper-l">
+            <button type="button" id="eper-1d" data-per="1d" aria-pressed="true">1 day</button>
+            <button type="button" id="eper-1w" data-per="1w" aria-pressed="false">1 week</button>
+            <button type="button" id="eper-1m" data-per="1m" aria-pressed="false">1 month</button>
+          </div>
+        </div>
         <div id="elevchart" role="img" aria-label="Ensemble SWE volume by 1000-ft elevation band"></div>
         <div class="elev-leg" id="elevleg"></div>
       </section>
@@ -243,7 +252,7 @@ const D = JSON.parse(document.getElementById("sweet-data").textContent);
 const M = D.meta, B = D.basins, S = D.series, CL = D.clim || {};
 const AF_TO_M3 = 1233.48183754752, M_PER_IN = 0.0254;
 const PKEY = {SNODAS:"--s-snodas", UA_SWE:"--s-uaswe", CU_SWE:"--s-cuswe"};
-const state = {level:"huc6", metric:"vol", di:M.dates.length-1, sel:null, tab:"ens", years:[]};
+const state = {level:"huc6", metric:"vol", di:M.dates.length-1, sel:null, tab:"ens", years:[], eper:"1d"};
 const H = D.hist || {};
 const CUR = D.cur || {};   // current WY per product, whole season (unmasked), for the history panels
 const YCOL = ["--y1","--y2","--y3","--y4","--y5"];
@@ -296,14 +305,22 @@ const lvlOf = code => (B[code]&&B[code].l) || state.level;
 // date index one week before date index i: exactly 7 days earlier, else the
 // latest date 8-10 days earlier (fills a missed day); null if there is none
 const DAY = 864e5, tOf = iso => Date.parse(iso+"T00:00:00Z");
-function weekI(i){
+// date index `days` before date index i: exactly that day, else the latest
+// date up to `tol` days earlier still (fills a missed day); `ok(j)` can require
+// data on that date; null if there is none
+function backI(i, days, tol, ok){
   if(i==null || i<0) return null;
-  const t = tOf(M.dates[i]) - 7*DAY;
+  const t = tOf(M.dates[i]) - days*DAY;
   for(let j=i-1; j>=0; j--){ const d=tOf(M.dates[j]);
     if(d>t) continue;
-    return (t-d) <= 3*DAY ? j : null; }
+    if((t-d) > tol*DAY) return null;
+    if(!ok || ok(j)) return j; }
   return null;
 }
+function weekI(i){ return backI(i, 7, 3); }
+// elevation-chart change periods: look-back days and tolerance for a missed day
+const EPER = {"1d":{days:1,tol:2,lab:"1 day"}, "1w":{days:7,tol:3,lab:"1 week"}, "1m":{days:30,tol:5,lab:"1 month"}};
+const elevBackI = (E, i, per) => backI(i, EPER[per].days, EPER[per].tol, j=>!!(E.m[j] && E.m[j].some(v=>v!=null)));
 function metricValue(code, i){
   if(!S[code]) return null;
   if(state.metric==="chg"){
@@ -622,9 +639,9 @@ function renderElev(){
   if(el.querySelector(".empty")){ el.innerHTML=""; }
   const ink=css("--ink"), ink2=css("--ink-2"), line=css("--line"), surf=css("--surface"), muted=css("--muted");
   const nb=E.b.length, labs=E.b.map(lo=>`${lo.toLocaleString("en-US")}–${(lo+bw).toLocaleString("en-US")} ft`);
-  const m=E.m[i].map(v=>v??0), j=i>0? i-1 : null;
+  const P=EPER[state.eper], m=E.m[i].map(v=>v??0), j=elevBackI(E, i, state.eper);
   const chg = j==null || !E.m[j] ? null : E.m[i].map((v,k)=> (v==null||E.m[j][k]==null)? null : v-E.m[j][k]);
-  // colour: change since previous report, 7 classes scaled to this profile
+  // colour: change over the selected period, 7 classes scaled to this profile
   let th=null, colors;
   if(chg && chg.some(v=>v)){
     const mx=Math.max(...chg.map(v=>Math.abs(v||0)));
@@ -636,7 +653,7 @@ function renderElev(){
   const src=x=>x? x.split(",").map(t=>label(t.trim())).join(" / ") : "";
   const cd = m.map((v,k)=>[
     hasR&&E.lo[i][k]!=null ? `${fmtAF(E.lo[i][k])}–${fmtAF(E.hi[i][k])} af (low ${src(E.ls[i][k])}, high ${src(E.hs[i][k])})` : "n/a",
-    chg&&chg[k]!=null ? `${sgn(chg[k])} af since ${fmtDate(M.dates[j],false)}` : "no previous report"]);
+    chg&&chg[k]!=null ? `${sgn(chg[k])} af since ${fmtDate(M.dates[j],false)} (${P.lab})` : `no estimate ${P.lab} earlier`]);
   const tr={type:"bar",orientation:"h",y:labs,x:m,marker:{color:colors,line:{color:surf,width:1}},customdata:cd,
     hovertemplate:"<b>%{y}</b><br>Ensemble mean: %{x:,.0f} af<br>Product range: %{customdata[0]}<br>Change: %{customdata[1]}<extra></extra>",
     name:"Ensemble mean"};
@@ -654,8 +671,8 @@ function renderElev(){
   const tot=m.reduce((a,v)=>a+v,0);
   $("elevsub").textContent = `${fmtAF(tot)} af total${b.part?" · included HUC8s only *":""}`;
   $("elevleg").innerHTML = th
-    ? `<span>Change since ${fmtDate(M.dates[j],false)} (af):</span><span><span class="sw">${DIVV.map(v=>`<span style="background:${css(v)}"></span>`).join("")}</span><span class="ticks">${["",`−${fmtT(th[2])}`,`−${fmtT(th[1])}`,`−${fmtT(th[0])}`,`+${fmtT(th[0])}`,`+${fmtT(th[1])}`,`+${fmtT(th[2])}`].map(t=>`<span>${t}</span>`).join("")}</span></span>${hasR?"<span>Whiskers: product min–max</span>":""}`
-    : `<span>Bars: SWEET ensemble mean${j==null?" · first report of the season, no change shown":""}</span>${hasR?"<span>Whiskers: product min–max</span>":""}`;
+    ? `<span>Change over ${P.lab}, since ${fmtDate(M.dates[j],false)} (af):</span><span><span class="sw">${DIVV.map(v=>`<span style="background:${css(v)}"></span>`).join("")}</span><span class="ticks">${["",`−${fmtT(th[2])}`,`−${fmtT(th[1])}`,`−${fmtT(th[0])}`,`+${fmtT(th[0])}`,`+${fmtT(th[1])}`,`+${fmtT(th[2])}`].map(t=>`<span>${t}</span>`).join("")}</span></span>${hasR?"<span>Whiskers: product min–max</span>":""}`
+    : `<span>Bars: SWEET ensemble mean${j==null?` · no estimate ${P.lab} earlier, so no change shown`:" · no change over "+P.lab}</span>${hasR?"<span>Whiskers: product min–max</span>":""}`;
 }
 
 // ---------- full screen, PNG and CSV tools ----------
@@ -737,15 +754,17 @@ function swePng(){
 }
 // elevation chart
 function elevCsv(){
-  const code=state.sel, E=D.elev&&D.elev[code]; if(!E) return; const bw=M.bandFt, rows=[];
-  M.dates.forEach((d,i)=>{ if(!E.m[i]) return; E.b.forEach((lo,k)=>{
-    const v=E.m[i][k], pv=i>0&&E.m[i-1]? E.m[i-1][k] : null;
-    rows.push([d,lo,lo+bw,v,E.lo[i]?E.lo[i][k]:null,E.hi[i]?E.hi[i][k]:null,E.ls[i]?E.ls[i][k]:null,E.hs[i]?E.hs[i][k]:null,(v!=null&&pv!=null)?v-pv:null]); }); });
-  saveCsv(baseName(code)+"_elevation_bands", ["date","band_low_ft","band_high_ft","ens_mean_af","ens_min_af","ens_max_af","min_source","max_source","change_since_previous_af"], rows);
+  const code=state.sel, E=D.elev&&D.elev[code]; if(!E) return; const bw=M.bandFt, rows=[], pers=Object.keys(EPER);
+  M.dates.forEach((d,i)=>{ if(!E.m[i]) return; const js=pers.map(p=>elevBackI(E,i,p));
+    E.b.forEach((lo,k)=>{ const v=E.m[i][k];
+      const ch=js.flatMap(j=>{ const pv= j==null? null : E.m[j][k]; return [(v!=null&&pv!=null)? v-pv : null, j==null? null : M.dates[j]]; });
+      rows.push([d,lo,lo+bw,v,E.lo[i]?E.lo[i][k]:null,E.hi[i]?E.hi[i][k]:null,E.ls[i]?E.ls[i][k]:null,E.hs[i]?E.hs[i][k]:null,...ch]); }); });
+  saveCsv(baseName(code)+"_elevation_bands", ["date","band_low_ft","band_high_ft","ens_mean_af","ens_min_af","ens_max_af","min_source","max_source",
+    ...pers.flatMap(p=>[`change_${p}_af`,`change_${p}_from_date`])], rows);
 }
 function elevPng(){
   const code=state.sel; if(!(D.elev&&D.elev[code])) return;
-  plotPng($("elevchart"), `SWE volume by elevation band · ${basinTitle(code)}`, `${fmtDate(M.dates[state.di])} · bars: ensemble mean · whiskers: product min–max · colour: change since previous report`,
+  plotPng($("elevchart"), `SWE volume by elevation band · ${basinTitle(code)}`, `${fmtDate(M.dates[state.di])} · bars: ensemble mean · whiskers: product min–max · colour: change over ${EPER[state.eper].lab}`,
     baseName(code)+"_elevation_"+M.dates[state.di]);
 }
 // map
@@ -834,6 +853,10 @@ function initControls(){
   $("lvl-huc8").onclick=()=>setLevel("huc8");
   if(LEVELS.includes("huc12")) $("lvl-huc12").onclick=()=>setLevel("huc12");
   else $("lvl-huc12").hidden=true;
+  const setPer = per => { state.eper=per;
+    for(const p of Object.keys(EPER)) $("eper-"+p).setAttribute("aria-pressed", p===per);
+    renderElev(); };
+  for(const p of Object.keys(EPER)) $("eper-"+p).onclick=()=>setPer(p);
   $("tab-ens").onclick=()=>{state.tab="ens"; renderChart();};
   $("tab-hist").onclick=()=>{state.tab="hist"; renderChart();};
   const go=e=>{const t=e.target.closest("[data-huc]"); if(t) select(t.dataset.huc);};

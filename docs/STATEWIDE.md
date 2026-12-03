@@ -61,7 +61,7 @@ New modules sit beside the existing Rio Grande report code. `generate_report.py`
 - **Page:** the "SWE volume by elevation band" chart sits under the SWE volume chart and follows the Date dropdown. It shows:
   - bars: ensemble mean;
   - whiskers: product min–max;
-  - colour: change since the previous report.
+  - colour: change over 1 day, 1 week or 1 month, picked with the buttons above the chart (default 1 day). Each looks back exactly that many days (30 for a month); if that date has no band values it uses the latest date up to 2, 3 or 5 days earlier still, and the legend names the date. With none in that window the bars are drawn without change colours. The CSV has the change for all three periods with the date each is measured from.
 - **WY2026 data:** the 18 Rio Grande HUC8s, 15 report dates, come from the Table 3 summary CSV.
   - Each product's band volume is recovered from min/median/max plus sources, within 0.7 af of the report mean.
   - HUC6 bands are HUC8 sums. They agree with the mock page's HUC6 bands within 3 af.
