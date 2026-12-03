@@ -61,7 +61,7 @@ New modules sit beside the existing Rio Grande report code. `generate_report.py`
 - **Page:** the "SWE volume by elevation band" chart sits under the SWE volume chart and follows the Date dropdown. It shows:
   - bars: ensemble mean;
   - whiskers: product min–max;
-  - colour: change over 1 day, 1 week or 1 month, picked with the buttons above the chart (default 1 day). Each looks back exactly that many days (30 for a month); if that date has no band values it uses the latest date up to 2, 3 or 5 days earlier still, and the legend names the date. With none in that window the bars are drawn without change colours. The CSV has the change for all three periods with the date each is measured from.
+  - color: change over 1 day, 1 week or 1 month, picked with the buttons above the chart (default 1 day). Each looks back exactly that many days (30 for a month); if that date has no band values it uses the latest date up to 2, 3 or 5 days earlier still, and the legend names the date. With none in that window the bars are drawn without change colors. The CSV has the change for all three periods with the date each is measured from.
 - **WY2026 data:** the 18 Rio Grande HUC8s, 15 report dates, come from the Table 3 summary CSV.
   - Each product's band volume is recovered from min/median/max plus sources, within 0.7 af of the report mean.
   - HUC6 bands are HUC8 sums. They agree with the mock page's HUC6 bands within 3 af.
@@ -105,9 +105,9 @@ Statistics are stored per basin, so new basins need their dates recomputed:
 - **Compare with history:** one panel per product with a history (SNODAS, SWANN, and CU SWE once added). Each panel shows:
   - the WY2004–present **median** (dashed);
   - the **interquartile range**, 25th–75th percentile (shaded);
-  - the **current water year** (solid line, no markers), in the product's colour, over the **whole season**, not just SWEET report dates. It comes from the daily run's unmasked per-product values, or from a backfill of the current year (`python -m src.backfill --product SNODAS --start-wy 2026 --end-wy 2026`, used for WY2026). With neither, it falls back to the report dates. Basins without a SWEET estimate still get this tab when they have current-year or history data.
+  - the **current water year** (solid line, no markers), in the product's color, over the **whole season**, not just SWEET report dates. It comes from the daily run's unmasked per-product values, or from a backfill of the current year (`python -m src.backfill --product SNODAS --start-wy 2026 --end-wy 2026`, used for WY2026). With neither, it falls back to the report dates. Basins without a SWEET estimate still get this tab when they have current-year or history data.
   - The current year is never folded into its own median: `src.climatology` uses completed water years only, and past-year buttons stop at the year before the page's water year.
-- **Water-year buttons** under the panels add up to 5 past years to every panel, each in its own colour. "Highest peak" and "Lowest peak" pick those years for the selected basin, and "Clear" removes them. The selection stays when you switch basins.
+- **Water-year buttons** under the panels add up to 5 past years to every panel, each in its own color. "Highest peak" and "Lowest peak" pick those years for the selected basin, and "Clear" removes them. The selection stays when you switch basins.
 - **Sampling:** the history is sampled every 3rd day of the water year (`BACKFILL_EVERY_N_DAYS = 3`). Every year shares the same calendar days, and the rollover and climatology keep that grid. Past years are drawn on the current water year's calendar.
 - **Page size:** the per-year series add roughly 3–4 MB for 81 HUC8s + 19 HUC6s (+ 8 HUC12s) × 22 years × 2 products, making the email version about 6 MB (under 2 MB zipped).
 
