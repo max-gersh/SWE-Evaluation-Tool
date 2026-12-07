@@ -40,12 +40,15 @@ def run(date):
     huc8, huc6 = load_domain()
     grid = zonal.build_grid(huc8, huc6)
 
-    grids = {}
+    grids, status = {}, {}
     for product in C.PRODUCTS:
         try:
-            grids[product] = zonal.to_grid(sources.LOADERS[product](date), grid)
+            da = sources.LOADERS[product](date)
         except sources.DataUnavailable as e:
             warnings.warn(str(e))
+            continue
+        status[product] = da.attrs.get("sweet_status")     # CU SWE: provisional / final / manual
+        grids[product] = zonal.to_grid(da, grid)
     if len(grids) < C.MIN_AGREEMENT:
         raise RuntimeError(f"{date}: only {list(grids)} available; need {C.MIN_AGREEMENT} for the ensemble")
 
@@ -60,6 +63,7 @@ def run(date):
         warnings.warn(f"No DEM at {C.DEM_PATH}; elevation-band statistics skipped.")
 
     prod, ens, elev, count = zonal.daily_stats(grids, grid, date, bands)
+    prod["status"] = prod["product"].map(status).astype("object")   # None for SNODAS / SWANN
 
     wy = sources.water_year(date)
     out = C.STATS_DIR / "current"
@@ -82,7 +86,8 @@ def run(date):
     n_rep = int(ens.loc[ens.level == "huc8", "reported"].sum())
     n12 = len(grid.codes.get("huc12", []))
     n12_rep = int(ens.loc[ens.level == "huc12", "reported"].sum())
-    print(f"{date}: products {list(grids)}; {n_rep} HUC8s reported"
+    cu = f" (CU SWE {status['CU_SWE']})" if status.get("CU_SWE") else ""
+    print(f"{date}: products {list(grids)}{cu}; {n_rep} HUC8s reported"
           + (f", {n12_rep} of {n12} HUC12s" if n12 else ""))
     return prod, ens, elev
 

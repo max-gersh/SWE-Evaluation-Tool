@@ -132,7 +132,7 @@ Downloads work in the hosted and offline pages; the Claude artifact preview bloc
 - **Weekly report.** Running `generate_report.py` as usual now also adds the report date statewide and rebuilds both pages. It reuses the SNODAS, SWANN and CU SWE files the report just downloaded. Set `UPDATE_STATEWIDE = False` to skip this. The block is wrapped so a statewide error never affects the report outputs.
 - **Daily, unattended.** `python -m src.daily_update` does the following:
   - It processes every season day (Oct 1–Jul 31) from the last `LOOKBACK_DAYS` (10) through yesterday that has no statistics yet. Missed days are therefore caught up, and days whose files were not posted yet are retried on the next run.
-  - CU SWE is used whenever `data/CU_SWE/<date>_raster.tif` exists. Other days are 2-product ensembles (SNODAS + SWANN, both must agree), marked "· 2 products" in the page's Date list and noted under the chart.
+  - CU SWE is downloaded daily from CU's S3 bucket (provisional about 24 h after the date, final after CU's review) and rechecked until the final version is in; see the README. Days without CU SWE are 2-product ensembles (SNODAS + SWANN, both must agree), marked "· 2 products" in the page's Date list.
   - After each day it deletes the raw SNODAS and SWANN files, unless a `reports/<date>` folder exists. Daily rasters older than `KEEP_RASTER_DAYS` (14) are also deleted, so only the statistics tables accumulate: a few MB per season.
   - It rebuilds `web/sweet_explorer.html` and `web/sweet_explorer_offline.html` and copies them to `PUBLISH_DIR` if one is set in `src/config.py`.
   - It logs to `data/logs/daily_update.log`.

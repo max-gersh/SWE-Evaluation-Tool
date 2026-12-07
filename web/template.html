@@ -116,6 +116,7 @@ tr.excl td{color:var(--muted);font-style:italic}
 .kpi .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-0.01em}
 .kpi .v small{font-size:12px;font-weight:500;color:var(--ink-2)}
 .kpi .s{font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.kpi .s .prov{font-weight:600;color:var(--ink);border-bottom:1px dotted var(--muted);cursor:help}
 .tabs{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 #chart{width:100%;height:340px}
 .cnote{font-size:12px;color:var(--ink-2);margin:-4px 0 0}
@@ -520,7 +521,7 @@ function kpiHtml(code){
   if(!s||!s.ens) return "";
   const out=[];
   const mean=s.ens.mean[i], b=B[code]||{};
-  out.push(`<div class="kpi"><span class="k">SWE volume</span><span class="v">${fmtAF(mean)} <small>af</small></span><span class="s">SWEET ensemble mean${b.part?` · ${b.n8} included HUC8s *`:""}</span></div>`);
+  out.push(`<div class="kpi"><span class="k">SWE volume</span><span class="v">${fmtAF(mean)} <small>af</small></span><span class="s">SWEET ensemble mean${b.part?` · ${b.n8} included HUC8s *`:""}${cuProv(i)?` · <span class="prov" title="CU SWE for this date is automated and not yet reviewed by CU; values update when CU posts final data">includes provisional CU SWE</span>`:""}</span></div>`);
   if(i>0){ const pv=s.ens.mean[i-1]; const d=(mean!=null&&pv!=null)? mean-pv : null;
     out.push(`<div class="kpi"><span class="k">Change since ${fmtDate(M.dates[i-1],false)}</span><span class="v">${d==null?"—":(d>=0?"▲ +":"▼ −")+fmtAF(Math.abs(d))} <small>af</small></span><span class="s">${d==null||!pv?"":((d/pv*100)>=0?"+":"")+(d/pv*100).toFixed(0)+"% in "+Math.round((new Date(M.dates[i])-new Date(M.dates[i-1]))/864e5)+" days"}</span></div>`); }
   const mn=s.ens.min[i], mx=s.ens.max[i];
@@ -597,6 +598,15 @@ function toggleYear(wy){
   if(k>=0) state.years.splice(k,1); else if(state.years.length<YCOL.length) state.years.push(wy);
   renderChart();
 }
+// CU SWE status per date (M.cuStatus): "provisional" = automated, not yet reviewed by CU;
+// replaced by CU's "final" data in a later daily run
+const CUS = M.cuStatus || [];
+const cuProv = i => CUS[i]==="provisional";
+function provRuns(){                       // consecutive provisional dates -> [[i0,i1], ...]
+  const runs=[]; CUS.forEach((st,i)=>{ if(st!=="provisional") return;
+    const r=runs[runs.length-1]; if(r && r[1]===i-1) r[1]=i; else runs.push([i,i]); });
+  return runs;
+}
 function renderChart(){
   const code=state.sel, s=S[code], el=$("chart");
   $("tab-ens").setAttribute("aria-pressed", state.tab==="ens");
@@ -623,7 +633,21 @@ function renderChart(){
     traces.push({x,y:s.ens.min,mode:"lines",line:{width:0},hoverinfo:"skip",showlegend:false});
     traces.push({x,y:s.ens.max,mode:"lines",line:{width:0},fill:"tonexty",fillcolor:alpha(ink,0.09),name:"Product range",hoverinfo:"skip"});
     const pv = s.pm || s.p || {};
+    const runs = provRuns();
     for(const p of M.products){ if(!pv[p]) continue;
+      if(p==="CU_SWE" && runs.length){
+        // solid where CU has reviewed (or older) data; dotted where provisional, joined to the
+        // last earlier point so the line stays continuous
+        const yF = pv[p].map((v,i)=> cuProv(i)? null : v);
+        const yP = pv[p].map((v,i)=> cuProv(i) || cuProv(i+1) ? v : null);
+        // pushed provisional first: the legend lists traces in reverse (filled band present)
+        traces.push({x,y:yP,name:label(p)+" (provisional)",mode:"lines",line:{color:css(PKEY[p]),width:1.8,dash:"dot"},
+          customdata:yP.map((v,i)=>cuProv(i)?" (provisional)":""),
+          hovertemplate:"%{y:,.0f} af<extra>"+label(p)+"%{customdata}</extra>"});
+        traces.push({x,y:yF,name:label(p),mode:"lines",line:{color:css(PKEY[p]),width:1.6},
+          hovertemplate:"%{y:,.0f} af<extra>"+label(p)+"</extra>"});
+        continue;
+      }
       traces.push({x,y:pv[p],name:label(p),mode:"lines",line:{color:css(PKEY[p]),width:1.6},
         hovertemplate:"%{y:,.0f} af<extra>"+label(p)+"</extra>"}); }
     traces.push({x,y:s.ens.mean,name:"SWEET ensemble mean",mode:"lines",line:{color:ink,width:3},
@@ -636,6 +660,16 @@ function renderChart(){
     Object.assign(xaxis,{range:[new Date(t0-pad).toISOString().slice(0,10), new Date(t1+pad).toISOString().slice(0,10)],
       dtick:undefined, tickformat:"%b %-d", ticklabelmode:"instant"});
     note = `Product lines are each product's volume inside the agreement mask (pixels where ≥${M.minAgree} products show ≥${M.threshold} in SWE); the ensemble is their mean, the band their min–max.`;
+    runs.forEach(([i0,i1],k)=>{
+      const half=12*36e5, x0=new Date(+new Date(x[i0])-half).toISOString().slice(0,13), x1=new Date(+new Date(x[i1])+half).toISOString().slice(0,13);
+      shapes.push({type:"rect",xref:"x",yref:"paper",x0,x1,y0:0,y1:1,fillcolor:alpha(muted,0.12),line:{width:0},layer:"below"});
+      if(k===runs.length-1) anns.push({xref:"x",yref:"paper",x:x1,y:1,xanchor:"right",yanchor:"top",showarrow:false,
+        text:"CU SWE provisional",font:{size:10.5,color:muted}});
+    });
+    if(runs.length){
+      const nP=CUS.filter(st=>st==="provisional").length, i0=runs[0][0];
+      note += ` CU SWE is provisional (automated, not yet reviewed by CU) on ${nP} date${nP>1?"s":""}${runs.length===1&&runs[0][1]===x.length-1?` from ${fmtDate(x[i0])}`:""} (shaded, dotted line); those values, and the ensemble values that use them, are replaced when CU posts its final data.`;
+    }
     const two = (M.dateProducts||[]).filter(p=>p.length && p.length<M.products.length).length;
     if(two) note += ` On ${two} date${two>1?"s":""} marked “2 products” in the Date list, CU SWE was not available and the ensemble uses SNODAS and SWANN only.`;
   } else {
@@ -799,9 +833,9 @@ function basinTitle(code){ const b=B[code]||{}; return `${b.n||code}${b.part?" *
 function sweCsv(){                     // ensemble tab only (no CSV on the history tab)
   const code=state.sel, s=S[code]; if(!s || state.tab!=="ens") return;
   const pm=s.pm||s.p||{}, pu=s.p||{}, P=M.products.filter(p=>pm[p]||pu[p]);
-  const header=["date","products_available","ens_mean_af","ens_median_af","ens_min_af","ens_max_af","min_source","max_source",
+  const header=["date","products_available","cu_swe_status","ens_mean_af","ens_median_af","ens_min_af","ens_max_af","min_source","max_source",
     ...P.map(p=>`${p}_af_in_agreement_mask`), ...P.map(p=>`${p}_af_unmasked`)];
-  const rows=M.dates.map((d,i)=>[d,(M.dateProducts&&M.dateProducts[i]||[]).join(" "),s.ens.mean[i],s.ens.median[i],s.ens.min[i],s.ens.max[i],
+  const rows=M.dates.map((d,i)=>[d,(M.dateProducts&&M.dateProducts[i]||[]).join(" "),CUS[i]||"",s.ens.mean[i],s.ens.median[i],s.ens.min[i],s.ens.max[i],
     s.ens.minsrc[i],s.ens.maxsrc[i], ...P.map(p=>pm[p]?pm[p][i]:null), ...P.map(p=>pu[p]?pu[p][i]:null)]);
   saveCsv(baseName(code)+"_ensemble", header, rows);
 }
@@ -885,7 +919,7 @@ function initControls(){
   mSel.onchange=()=>{state.metric=mSel.value; restyle(); drawLegend();};
   const dSel=$("date");
   const np_ = i => (M.dateProducts&&M.dateProducts[i]||[]).length;
-  dSel.innerHTML = M.dates.map((d,i)=>`<option value="${i}">${fmtDate(d)}${np_(i) && np_(i)<M.products.length?` · ${np_(i)} products`:""}</option>`).join("");
+  dSel.innerHTML = M.dates.map((d,i)=>`<option value="${i}">${fmtDate(d)}${np_(i) && np_(i)<M.products.length?` · ${np_(i)} products`:""}${cuProv(i)?" · CU provisional":""}</option>`).join("");
   dSel.value=state.di;
   dSel.onchange=()=>{state.di=+dSel.value; restyle(); drawLegend(); renderPanel(); repLink();};
   $("yearpick").addEventListener("click",e=>{

@@ -178,27 +178,107 @@ def load_uaswe(date, download=True):
 
 
 # ---------------------------------------------------------------------------
-# CU SWE (manual download; western US, metres)
+# CU SWE (daily from the CU S3 bucket; western US, 500 m, metres)
+#
+# The file is kept as data/CU_SWE/<date>_raster.tif (the name the weekly report
+# code reads), with its status ("provisional" or "final") in a small sidecar,
+# <date>_raster.status. A file placed there by hand, with no sidecar, has
+# status "manual" and is used as is.
 # ---------------------------------------------------------------------------
+CU_STATUSES = tuple(C.CU_SWE_URLS)              # preference order, e.g. ("final", "provisional")
+
+
 def cuswe_path(date):
     return C.DATA_DIR / "CU_SWE" / f"{date}_raster.tif"
 
 
-def load_cuswe(date, download=False):
+def _cuswe_status_path(date):
+    return C.DATA_DIR / "CU_SWE" / f"{date}_raster.status"
+
+
+def cuswe_local_status(date):
+    """Status of the local CU SWE file: 'final', 'provisional', 'manual' or None (no file)."""
+    if not cuswe_path(date).exists():
+        return None
+    s = _cuswe_status_path(date)
+    return s.read_text(encoding="utf-8").strip() if s.exists() else "manual"
+
+
+def cuswe_url(date, status):
+    return C.CU_SWE_URLS[status].format(wy=water_year(date), date=date)
+
+
+def better_cuswe_statuses(have):
+    """Statuses preferred over `have` (None = nothing yet), best first."""
+    if have is None:
+        return list(CU_STATUSES)
+    if have not in CU_STATUSES:                  # 'manual': never replaced automatically
+        return []
+    return list(CU_STATUSES[:CU_STATUSES.index(have)])
+
+
+def cuswe_posted(date, status):
+    """True if CU has posted this date/status (HEAD request; S3 answers 403 or 404 for missing keys)."""
+    try:
+        r = requests.head(cuswe_url(date, status), timeout=30)
+    except requests.RequestException:
+        return False
+    return r.status_code == 200
+
+
+def download_cuswe(date, status):
+    """Download one CU SWE file; returns False if it is not posted."""
+    url, out = cuswe_url(date, status), cuswe_path(date)
+    with requests.get(url, stream=True, timeout=TIMEOUT) as r:
+        if r.status_code in (403, 404):
+            return False
+        r.raise_for_status()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_suffix(".part")
+        with open(tmp, "wb") as f:
+            for chunk in r.iter_content(chunk_size=1 << 20):
+                f.write(chunk)
+    tmp.replace(out)                             # replace any older (provisional) file in one step
+    _cuswe_status_path(date).write_text(status, encoding="utf-8")
+    return True
+
+
+def ensure_cuswe(date):
+    """Make sure data/CU_SWE/<date>_raster.tif holds the best posted version
+    (used by generate_report.py). Returns its status; raises DataUnavailable."""
+    if date >= C.CU_SWE_NRT_START:
+        for status in better_cuswe_statuses(cuswe_local_status(date)):
+            if download_cuswe(date, status):
+                break
+    status = cuswe_local_status(date)
+    if status is None:
+        raise DataUnavailable(f"CU SWE {date}: not posted yet and no local file at {cuswe_path(date)}")
+    return status
+
+
+def load_cuswe(date, download=True):
+    """CU SWE (inches) on its native grid. Downloads the best posted version when
+    the local file is missing or provisional. The returned array carries
+    attrs['sweet_status'] ('final', 'provisional' or 'manual')."""
+    status = ensure_cuswe(date) if download else cuswe_local_status(date)
+    if status is None:
+        raise DataUnavailable(f"CU SWE {date}: no local file at {cuswe_path(date)}")
     path = cuswe_path(date)
-    if not path.exists():
-        raise DataUnavailable(f"CU SWE {date}: {path} missing (manual download)")
     with rxr.open_rasterio(path, masked=True) as src:
         da = src.squeeze("band", drop=True).load()
         crs = src.rio.crs
-    return _to_inches(da, 1000 / MM_PER_IN, crs)     # metres -> inches
+    out = _to_inches(da, 1000 / MM_PER_IN, crs)  # metres -> inches
+    out.attrs["sweet_status"] = status
+    return out
 
 
 LOADERS = {"SNODAS": load_snodas, "UA_SWE": load_uaswe, "CU_SWE": load_cuswe}
 
 
 def cleanup(product, date):
-    """Remove raw files for one date (used by the backfill)."""
-    for p in {"SNODAS": [snodas_path(date)], "UA_SWE": [uaswe_path(date)]}.get(product, []):
+    """Remove raw files for one date (used by the backfill and the daily update).
+    CU SWE files placed by hand (no .status sidecar) are never removed."""
+    cu = [cuswe_path(date), _cuswe_status_path(date)] if _cuswe_status_path(date).exists() else []
+    for p in {"SNODAS": [snodas_path(date)], "UA_SWE": [uaswe_path(date)], "CU_SWE": cu}.get(product, []):
         p.unlink(missing_ok=True)
 

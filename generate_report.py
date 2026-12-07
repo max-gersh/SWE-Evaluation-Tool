@@ -22,7 +22,8 @@ from src import BASE_DIR
 
 #############################
 
-## EDIT DATE HERE: (CU SWE data must exist for date, with filename 'data/CU_SWE/YYYYMMDD_raster.tif')
+## EDIT DATE HERE: (CU SWE is downloaded automatically to 'data/CU_SWE/YYYYMMDD_raster.tif' --
+## final if CU has posted it, otherwise provisional; a file placed there by hand is used as is)
 date = '20260322'
 
 ## Also add this date to the statewide SWEET Basin Explorer and rebuild the web page
@@ -51,6 +52,13 @@ if date_last_report != 'NA':
 # download data
 src.download_data.download_snodas(date)
 src.download_data.download_uaswe(date)
+import src.sources
+cu_swe_status = src.sources.ensure_cuswe(date)       # 'final', 'provisional' or 'manual'
+print(f"CU SWE {date}: {cu_swe_status}")
+(BASE_DIR / 'reports' / date_formatted / 'CU_SWE_STATUS.txt').write_text(
+    f"CU SWE data for {date_formatted}: {cu_swe_status}\n"
+    + ("Provisional = automated, not yet reviewed by CU; CU may later revise these values.\n"
+       if cu_swe_status == 'provisional' else ''), encoding='utf-8')
 #src.download_data.download_era5(date)
 
 # load shapefiles

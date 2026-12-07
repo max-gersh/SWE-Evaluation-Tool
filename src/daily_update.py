@@ -5,12 +5,17 @@ Each run:
   1. finds season days in the last LOOKBACK_DAYS (through yesterday) that have
      no statewide statistics yet, so missed days are caught up and days whose
      data were not yet posted are retried on the next run;
-  2. runs src.run_daily for each (SNODAS + UA SWE downloaded automatically;
-     CU SWE used whenever data/CU_SWE/<date>_raster.tif exists);
-  3. deletes that day's raw SNODAS / UA SWE files (kept if a weekly report
-     folder exists for the date) and daily rasters older than KEEP_RASTER_DAYS,
-     so nothing accumulates but the small statistics tables;
-  4. rebuilds web/sweet_explorer.html and web/sweet_explorer_offline.html and,
+  2. runs src.run_daily for each (SNODAS, UA SWE and CU SWE downloaded
+     automatically; CU SWE is posted about 24 h after the date, first as
+     "provisional");
+  3. rechecks processed dates (CU_SWE_RECHECK_DAYS back) whose CU SWE is
+     missing or provisional, and reprocesses any date for which CU has since
+     posted a newer version (provisional -> final), so the statistics and the
+     page follow CU's reviewed data;
+  4. deletes that day's raw SNODAS / UA SWE / CU SWE files (kept if a weekly
+     report folder exists for the date) and daily rasters older than
+     KEEP_RASTER_DAYS, so nothing accumulates but the small statistics tables;
+  5. rebuilds web/sweet_explorer.html and web/sweet_explorer_offline.html and,
      if PUBLISH_DIR is set, copies both there; if PUBLISH_DIR is a git clone of
      the gh-pages branch, replaces its single commit and force-pushes it to
      GitHub Pages.
@@ -81,11 +86,51 @@ def pending_dates(since=None, until=None):
     return out
 
 
+def cu_status_by_date(wy):
+    """{YYYYMMDD: CU SWE status} for dates the daily run has processed; None = no CU SWE
+    that day. Rows from before status tracking count as 'manual' (never rechecked)."""
+    f = C.STATS_DIR / "current" / f"WY{wy}_products.parquet"
+    if not f.exists():
+        return {}
+    p = pd.read_parquet(f)
+    if "source" in p:
+        p = p[p["source"].isna() | ~p["source"].astype(str).str.contains("report", case=False)]
+    p = p[~p["masked"]]
+    cu = p[(p["product"] == "CU_SWE") & p["volume_af"].notna()]
+    st = cu.groupby("date")["status"].first() if "status" in cu else pd.Series(dtype=object)
+    out = {d.strftime("%Y%m%d"): None for d in p["date"].unique()}
+    for d in cu["date"].unique():
+        s = st.get(d)
+        out[d.strftime("%Y%m%d")] = s if isinstance(s, str) else "manual"
+    return out
+
+
+def cu_recheck_dates(skip=()):
+    """Processed dates whose CU SWE is missing or provisional and for which CU has
+    since posted something better: [(date, old_status, new_status)]."""
+    until = date.today() - timedelta(days=1)
+    start = max(until - timedelta(days=C.CU_SWE_RECHECK_DAYS - 1),
+                datetime.strptime(C.CU_SWE_NRT_START, "%Y%m%d").date())
+    if start > until:
+        return []
+    out, by_wy = [], {}
+    for wy in sorted({sources.water_year(start.strftime("%Y%m%d")), sources.water_year(until.strftime("%Y%m%d"))}):
+        by_wy.update(cu_status_by_date(wy))
+    for d, have in sorted(by_wy.items()):
+        if d in skip or not (start.strftime("%Y%m%d") <= d <= until.strftime("%Y%m%d")):
+            continue
+        for status in sources.better_cuswe_statuses(have):
+            if sources.cuswe_posted(d, status):
+                out.append((d, have, status))
+                break
+    return out
+
+
 def cleanup(d):
     report_dir = C.BASE_DIR / "reports" / f"{d[:4]}-{d[4:6]}-{d[6:]}"
     if not report_dir.exists():           # keep raw files used by a weekly report
-        for p in (sources.snodas_path(d), sources.uaswe_path(d)):
-            p.unlink(missing_ok=True)
+        for product in ("SNODAS", "UA_SWE", "CU_SWE"):
+            sources.cleanup(product, d)
     cutoff = (date.today() - timedelta(days=C.KEEP_RASTER_DAYS)).strftime("%Y%m%d")
     rdir = C.DATA_DIR / "rasters"
     if rdir.exists():
@@ -146,6 +191,22 @@ def update(since=None, keep_raw=False, rebuild_only=False):
                 continue
             if not keep_raw:
                 cleanup(d)
+        # CU SWE posted late or upgraded from provisional to final
+        try:
+            redo = cu_recheck_dates(skip=set(todo))
+        except Exception:                                       # noqa: BLE001
+            log(f"CU SWE recheck FAILED\n{traceback.format_exc()}")
+            redo = []
+        for d, old, new in redo:
+            try:
+                run_daily.run(d)
+                n_ok += 1
+                log(f"{d}: reprocessed, CU SWE {old or 'missing'} -> {new}")
+            except Exception:                                   # noqa: BLE001
+                log(f"{d}: CU SWE reprocessing FAILED\n{traceback.format_exc()}")
+                continue
+            if not keep_raw:
+                cleanup(d)
     if n_ok or rebuild_only:
         if (C.STATS_DIR / "current" / f"WY{wy}_ensemble.parquet").exists():
             rebuild_and_publish(wy)
@@ -166,7 +227,7 @@ def update_for_report(report_date):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--since", help="YYYYMMDD: process every missing season day since this date")
-    ap.add_argument("--keep-raw", action="store_true", help="keep downloaded SNODAS/UA files")
+    ap.add_argument("--keep-raw", action="store_true", help="keep downloaded SNODAS / UA / CU files")
     ap.add_argument("--rebuild-only", action="store_true")
     a = ap.parse_args()
     since = datetime.strptime(a.since, "%Y%m%d").date() if a.since else None

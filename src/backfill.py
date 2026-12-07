@@ -94,7 +94,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--product", required=True, choices=C.PRODUCTS,
                     help="SNODAS / UA_SWE download automatically; CU_SWE reads local files "
-                         "data/CU_SWE/<YYYYMMDD>_raster.tif (never deleted)")
+                         "data/CU_SWE/<YYYYMMDD>_raster.tif (files placed by hand are never deleted)")
     ap.add_argument("--start-wy", type=int, default=C.CLIM_START_WY)
     ap.add_argument("--end-wy", type=int, default=C.BACKFILL_END_WY)
     ap.add_argument("--every", type=int, default=C.BACKFILL_EVERY_N_DAYS,

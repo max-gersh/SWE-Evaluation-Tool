@@ -15,7 +15,7 @@ SWEET produces near-real-time ensemble estimates of snow water equivalent (SWE) 
 |---|---|---|
 | SNODAS | NOAA NOHRSC, distributed by NSIDC ([G02158](https://noaadata.apps.nsidc.org/NOAA/G02158/)) | Automatic download |
 | SWANN (UA SWE) | University of Arizona ([UA_SWE](https://climate.arizona.edu/data/UA_SWE/)) | Automatic download |
-| CU SWE | University of Colorado | Manual download (OneDrive), saved as `data/CU_SWE/YYYYMMDD_raster.tif` |
+| CU SWE | University of Colorado | Automatic daily download from CU's S3 bucket (from WY2027); posted about 24 h after the date as provisional, then as final after CU's review |
 
 ## Method
 
@@ -91,7 +91,7 @@ Raw rasters and DEMs are excluded by `.gitignore` because of their size. The cod
 | Item | How to get it |
 |---|---|
 | SNODAS, SWANN rasters | Downloaded automatically, and deleted after processing |
-| CU SWE rasters | Manual download to `data/CU_SWE/YYYYMMDD_raster.tif` |
+| CU SWE rasters | Downloaded automatically from WY2027 (daily files start 2026-12-01), and deleted after processing. Earlier dates: place files by hand in `data/CU_SWE/YYYYMMDD_raster.tif` (never deleted) |
 | Statewide DEM (`data/dem_3dep_ft.tif`) | `python scripts/fetch_3dep_dem.py` |
 | Mancos HUC8 and selected HUC12 boundaries | `python scripts/fetch_wbd_additions.py` |
 | Statewide WBD extract (`data/Shapefiles/WBD_NM/`) | USGS Watershed Boundary Dataset |
@@ -123,8 +123,8 @@ python -m src.daily_update
 ```
 
 - **Catch-up and retry:** processes every season day (Oct 1–Jul 31) in the last 10 days that has no statistics yet, so missed days are caught up and late-posted files are retried.
-- **CU SWE:** used whenever its raster exists for the date.
-- **Cleanup:** deletes raw SNODAS and SWANN files after processing, unless a `reports/<date>` folder exists for that date.
+- **CU SWE:** downloaded daily, final if CU has posted it, otherwise provisional. Each run also rechecks recent dates (`CU_SWE_RECHECK_DAYS`) whose CU SWE was missing or provisional, and reprocesses any date for which CU has since posted a newer version. The page marks provisional CU SWE (shaded period, dotted line, "CU provisional" in the Date list) until the final data replace it. Download addresses are in `CU_SWE_URLS` in `src/config.py`.
+- **Cleanup:** deletes raw SNODAS, SWANN and CU SWE files after processing, unless a `reports/<date>` folder exists for that date.
 - **Publishing:** rebuilds both Explorer pages, copies them to `PUBLISH_DIR`, and pushes them to GitHub Pages.
 - **Log:** `data/logs/daily_update.log`.
 
@@ -136,9 +136,8 @@ The task must run under the account that holds the GitHub sign-in.
 
 ### Weekly Rio Grande report
 
-1. Download the latest CU SWE raster to `data/CU_SWE/YYYYMMDD_raster.tif`.
-2. Set the report date near the top of `generate_report.py`. CU SWE data must exist for that date.
-3. Run `python generate_report.py`.
+1. Set the report date near the top of `generate_report.py`.
+2. Run `python generate_report.py`. It downloads CU SWE for the date (final if posted, otherwise provisional) and writes the status to `reports/YYYY-MM-DD/CU_SWE_STATUS.txt`. If it is provisional, say so in the report.
 
 The run also adds the report date to the statewide statistics and rebuilds the Explorer. Set `UPDATE_STATEWIDE = False` to skip that step. A statewide error never affects the report outputs.
 

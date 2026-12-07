@@ -137,7 +137,15 @@ def _series(wy):
     avail = (prod[~prod["masked"]].dropna(subset=["volume_af"]).groupby("date")["product"]
              .agg(lambda x: sorted(set(x))).reindex(idx))
     date_products = [p if isinstance(p, list) else [] for p in avail]
-    return [pd.Timestamp(d).strftime("%Y-%m-%d") for d in dates], series, source, date_products
+    # CU SWE status per date: "provisional" (automated, unreviewed), "final", or None
+    # (no CU SWE that day, or a file from before status tracking / placed by hand)
+    cu_status = [None] * len(idx)
+    if "status" in prod:
+        cu = prod[(prod["product"] == "CU_SWE") & ~prod["masked"] & prod["volume_af"].notna()]
+        st = cu.groupby("date")["status"].first().reindex(idx)
+        cu_status = [x if x in ("provisional", "final") else None for x in st]
+    return ([pd.Timestamp(d).strftime("%Y-%m-%d") for d in dates], series, source, date_products,
+            cu_status)
 
 
 def _elev(wy, dates):
@@ -284,7 +292,7 @@ def make_offline(html):
 
 def build(wy, offline=False):
     geo, basins = _geometry()
-    dates, series, source, date_products = _series(wy)
+    dates, series, source, date_products, cu_status = _series(wy)
     clim, avail, period = _clim()
     hist = _hist_years(wy)
     cur_year = _current_year(wy)
@@ -298,7 +306,7 @@ def build(wy, offline=False):
             "climPeriod": period,
             "threshold": C.SNOW_THRESHOLD_IN, "minAgree": C.MIN_AGREEMENT,
             "source": source, "built": datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "cities": CITIES, "bandFt": C.ELEV_BAND_FT, "dateProducts": date_products,
+            "cities": CITIES, "bandFt": C.ELEV_BAND_FT, "dateProducts": date_products, "cuStatus": cu_status,
             "histEvery": C.BACKFILL_EVERY_N_DAYS,
             "reportsRepo": f"https://github.com/{C.REPORTS_REPO}" if C.REPORTS_REPO else None,
             "reportsScope": {str(k): v for k, v in C.REPORTS_SCOPE.items()},

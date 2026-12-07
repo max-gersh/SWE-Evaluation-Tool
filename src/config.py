@@ -115,6 +115,18 @@ MIN_REPORT_AREA_KM2 = 2.0
 # ---------------------------------------------------------------------------
 LOOKBACK_DAYS = 10          # missing season days this far back are caught up/retried
 KEEP_RASTER_DAYS = 14       # daily agreement/ensemble rasters older than this are deleted
+
+# CU SWE daily rasters (western US, 500 m, metres). Posted about 24 h after the
+# date as "provisional" (automated, unreviewed); CU later posts a reviewed
+# "final" version. Both are downloaded, processed and deleted like SNODAS/SWANN.
+# Order matters: the first status listed is the preferred one.
+CU_SWE_URLS = {
+    "final": "https://swe-fusion.s3.us-east-2.amazonaws.com/NRT/WY_{wy}/WestUS_{date}_swe-fusion_final.tif",
+    "provisional": "https://swe-fusion.s3.us-east-2.amazonaws.com/NRT/WY_{wy}/WestUS_{date}_swe-fusion_provisional.tif",
+}
+CU_SWE_NRT_START = "20261201"   # first daily CU SWE file; earlier dates are not rechecked
+CU_SWE_RECHECK_DAYS = 365       # dates this far back with missing or provisional CU SWE are
+                                # rechecked each run and reprocessed when a newer version is posted
 PUBLISH_DIR = r"C:\Users\mgersh\nm_swe_web\sweet_pages"          
 			    # e.g. Path(r"\\ose-web\drought\sweet"): pages are copied here
                             # after each update (None = leave them in web/)
