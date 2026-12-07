@@ -285,7 +285,7 @@ dialog.arch::backdrop{background:rgba(10,16,22,.45)}
       </div>
       <section class="elev fsbox" id="elevbox" aria-label="SWE volume by elevation band">
         <div class="elev-h"><h3 id="elevtitle">SWE volume by elevation band</h3><span class="elev-r"><span class="elev-sub" id="elevsub"></span><span class="vtools" id="elevtools" role="toolbar" aria-label="Elevation chart tools"></span></span></div>
-        <div class="elev-ctl"><span id="eper-l">Colour bars by change over</span>
+        <div class="elev-ctl"><span id="eper-l">Color bars by change over</span>
           <div class="seg seg-s" role="group" aria-labelledby="eper-l">
             <button type="button" id="eper-1d" data-per="1d" aria-pressed="true">1 day</button>
             <button type="button" id="eper-1w" data-per="1w" aria-pressed="false">1 week</button>
@@ -486,7 +486,7 @@ function drawLegend(){
     const [b1,b2,b3]=CHG[lv];
     const j=weekI(i);
     title="Change in SWE volume over the previous week (af)"; vars=DIVV;
-    sub = j!=null ? `${fmtDate(M.dates[j],false)} → ${fmtDate(M.dates[i],false)} · grey = within ±${fmtT(b1)}` : "No estimate from a week before this date";
+    sub = j!=null ? `${fmtDate(M.dates[j],false)} → ${fmtDate(M.dates[i],false)} · gray = within ±${fmtT(b1)}` : "No estimate from a week before this date";
     ticks=["",`−${fmtT(b3)}`,`−${fmtT(b2)}`,`−${fmtT(b1)}`,`+${fmtT(b1)}`,`+${fmtT(b2)}`,`+${fmtT(b3)}`];
   } else {
     title=`% of ${M.climPeriod} median, ${label(state.metric.split(":")[1])}`; vars=DIVV;
@@ -523,7 +523,7 @@ function kpiHtml(code){
   const mean=s.ens.mean[i], b=B[code]||{};
   out.push(`<div class="kpi"><span class="k">SWE volume</span><span class="v">${fmtAF(mean)} <small>af</small></span><span class="s">SWEET ensemble mean${b.part?` · ${b.n8} included HUC8s *`:""}${cuProv(i)?` · <span class="prov" title="CU SWE for this date is automated and not yet reviewed by CU; values update when CU posts final data">includes provisional CU SWE</span>`:""}</span></div>`);
   if(i>0){ const pv=s.ens.mean[i-1]; const d=(mean!=null&&pv!=null)? mean-pv : null;
-    out.push(`<div class="kpi"><span class="k">Change since ${fmtDate(M.dates[i-1],false)}</span><span class="v">${d==null?"—":(d>=0?"▲ +":"▼ −")+fmtAF(Math.abs(d))} <small>af</small></span><span class="s">${d==null||!pv?"":((d/pv*100)>=0?"+":"")+(d/pv*100).toFixed(0)+"% in "+Math.round((new Date(M.dates[i])-new Date(M.dates[i-1]))/864e5)+" days"}</span></div>`); }
+    out.push(`<div class="kpi"><span class="k">Change since ${fmtDate(M.dates[i-1],false)}</span><span class="v">${d==null?"—":(d>=0?"▲ +":"▼ −")+fmtAF(Math.abs(d))} <small>af</small></span><span class="s">${d==null||!pv?"":((d/pv*100)>=0?"+":"")+(d/pv*100).toFixed(0)+"% in "+((n=>n+(n===1?" day":" days"))(Math.round((new Date(M.dates[i])-new Date(M.dates[i-1]))/864e5)))}</span></div>`); }
   const mn=s.ens.min[i], mx=s.ens.max[i];
   const src=x=>x? x.split(",").map(t=>label(t.trim())).join(" / ") : "";
   out.push(`<div class="kpi"><span class="k">Product range</span><span class="v">${fmtK(mn)}–${fmtK(mx)} <small>af</small></span><span class="s">low ${esc(src(s.ens.minsrc[i]))} · high ${esc(src(s.ens.maxsrc[i]))}</span></div>`);
@@ -583,7 +583,7 @@ function renderYearPick(){
   const ink2=css("--ink-2");
   key.innerHTML = `<span class="k">${ln(ink2,3)}WY${M.wy} (current)</span><span class="k">${ln(ink2,2,true)}Median ${esc(M.climPeriod)}</span>`+
     `<span class="k"><svg width="22" height="10" aria-hidden="true"><rect x="1" y="1" width="20" height="8" fill="${alpha(ink2,0.22)}"/></svg>Interquartile range (25th–75th percentile)</span>`+
-    `<span class="k">Panel colour = product</span>`;
+    `<span class="k">Panel color = product</span>`;
   if(!ys.length) return;
   const full = state.years.length>=YCOL.length;
   const chips = ys.map(y=>{ const k=state.years.indexOf(y), sel=k>=0;
@@ -616,7 +616,7 @@ function renderChart(){
   const curHas = M.climProducts.some(p=>CUR[p]&&CUR[p].b[code]) || M.climProducts.some(p=>CL[p]&&CL[p].b[code]);
   if(!s && !(state.tab==="hist" && curHas)){
     Plotly.purge(el);
-    el.innerHTML = `<div class="empty"><b>No ${M.wy} SWEET estimates for this basin yet.</b><br>This prototype carries the Rio Grande basins from the WY${M.wy} weekly reports. Every basin in the map fills in once the statewide daily run starts.</div>`;
+    el.innerHTML = `<div class="empty"><b>No WY${M.wy} SWEET estimates for this basin yet.</b></div>`;
     el.style.height="auto"; $("cnote").textContent=""; return;
   }
   if(el.querySelector(".empty")){ el.innerHTML=""; }
@@ -671,7 +671,13 @@ function renderChart(){
       note += ` CU SWE is provisional (automated, not yet reviewed by CU) on ${nP} date${nP>1?"s":""}${runs.length===1&&runs[0][1]===x.length-1?` from ${fmtDate(x[i0])}`:""} (shaded, dotted line); those values, and the ensemble values that use them, are replaced when CU posts its final data.`;
     }
     const two = (M.dateProducts||[]).filter(p=>p.length && p.length<M.products.length).length;
-    if(two) note += ` On ${two} date${two>1?"s":""} marked “2 products” in the Date list, CU SWE was not available and the ensemble uses SNODAS and SWANN only.`;
+    if(two){
+      // dates before the first CU SWE date of this water year (daily CU SWE starts Dec 1, 2026)
+      const dp=M.dateProducts||[], f=dp.findIndex(p=>p.includes("CU_SWE"));
+      const pre = f>0 ? dp.slice(0,f).filter(p=>p.length && p.length<M.products.length).length : 0;
+      note += ` On ${two} date${two>1?"s":""} marked “2 products” in the Date list, CU SWE was not available and the ensemble uses SNODAS and SWANN only`
+        + (pre ? (pre===two ? ` (daily CU SWE began on ${fmtDate(M.dates[f])}).` : ` (${pre} of them before daily CU SWE began on ${fmtDate(M.dates[f])}).`) : ".");
+    }
   } else {
     // one panel per product with a history: median + IQR, current WY, selected past WYs
     const P = histProducts().length ? histProducts() : M.climProducts;
@@ -706,7 +712,7 @@ function renderChart(){
     });
     layout.showlegend = state.years.length>0;
     note = histProducts().length
-      ? `Each product for WY${M.wy} against its own ${M.climPeriod} record (${M.histEvery>1?`every ${M.histEvery}${({2:"nd",3:"rd"})[M.histEvery]||"th"} day`:"daily"}; no agreement mask, so each product is compared only with itself). Past years are placed on the current water-year calendar.`
+      ? `Each product for WY${M.wy} against its own ${M.climPeriod} record (no agreement mask, so each product is compared only with itself). ${M.histEvery>1?`Past water years are sampled every ${M.histEvery}${({2:"nd",3:"rd"})[M.histEvery]||"th"} day; WY${M.wy} is daily. `:""}Past years are placed on the current water-year calendar.`
       : `The ${M.climProducts.map(label).join(" and ")} medians and interquartile ranges for ${M.climPeriod} appear here once the historical backfill has run.`;
   }
   layout.shapes=shapes; layout.annotations=anns;
@@ -725,8 +731,8 @@ function renderElev(){
   if(!E || !E.m[i] || E.m[i].every(v=>v==null)){
     Plotly.purge(el); el.style.height="auto";
     el.innerHTML = `<div class="empty">${S[code]
-      ? `<b>No elevation-band values for this ${LVL(b.l)} on this date yet.</b><br>They come from the statewide daily run (or, for WY${M.wy}, the weekly reports' Table 3 CSVs).`
-      : `<b>No ${M.wy} SWEET estimates for this basin yet.</b>`}</div>`;
+      ? `<b>No elevation-band values for this ${LVL(b.l)} on this date yet.</b><br>They come from the statewide daily run.`
+      : `<b>No WY${M.wy} SWEET estimates for this basin yet.</b>`}</div>`;
     $("elevsub").textContent=""; $("elevleg").innerHTML=""; return;
   }
   if(el.querySelector(".empty")){ el.innerHTML=""; }
@@ -761,7 +767,8 @@ function renderElev(){
     yaxis:{type:"category",categoryorder:"array",categoryarray:labs,title:{text:"Elevation band (ft)",font:{size:11.5,color:muted},standoff:14},ticks:"",ticklabelstandoff:6,automargin:true},
     hoverlabel:{bgcolor:surf,bordercolor:line,font:{color:ink,family:css("--font")}}
   },{displayModeBar:false,responsive:true});
-  const tot=m.reduce((a,v)=>a+v,0);
+  const sum=m.reduce((a,v)=>a+v,0), e=ensAt(code,i);
+  const tot = (e!=null && Math.abs(e-sum) <= Math.max(5, 0.001*e)) ? e : sum;   // same total as the SWE volume box, unless the bands differ by more than rounding
   $("elevsub").textContent = `${fmtAF(tot)} af total${b.part?" · included HUC8s only *":""}`;
   $("elevleg").innerHTML = th
     ? `<span>Change over ${P.lab}, since ${fmtDate(M.dates[j],false)} (af):</span><span><span class="sw">${DIVV.map(v=>`<span style="background:${css(v)}"></span>`).join("")}</span><span class="ticks">${["",`−${fmtT(th[2])}`,`−${fmtT(th[1])}`,`−${fmtT(th[0])}`,`+${fmtT(th[0])}`,`+${fmtT(th[1])}`,`+${fmtT(th[2])}`].map(t=>`<span>${t}</span>`).join("")}</span></span>${hasR?"<span>Whiskers: product min–max</span>":""}`
@@ -857,7 +864,7 @@ function elevCsv(){
 }
 function elevPng(){
   const code=state.sel; if(!(D.elev&&D.elev[code])) return;
-  plotPng($("elevchart"), `SWE volume by elevation band · ${basinTitle(code)}`, `${fmtDate(M.dates[state.di])} · bars: ensemble mean · whiskers: product min–max · colour: change over ${EPER[state.eper].lab}`,
+  plotPng($("elevchart"), `SWE volume by elevation band · ${basinTitle(code)}`, `${fmtDate(M.dates[state.di])} · bars: ensemble mean · whiskers: product min–max · color: change over ${EPER[state.eper].lab}`,
     baseName(code)+"_elevation_"+M.dates[state.di]);
 }
 // map
@@ -957,15 +964,17 @@ function initControls(){
   $("subs").addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(e);} });
 }
 function initText(){
-  const n = Object.keys(S).filter(c=>B[c]&&B[c].l==="huc8").length;
-  const nAll = Object.values(B).filter(b=>b.l==="huc8").length;
+  const h8 = Object.values(B).filter(b=>b.l==="huc8"), nAll = h8.length;
+  const nNM = h8.filter(b=>(b.s||"").split(",").includes("NM")).length, nUp = nAll - nNM;   // EXTRA_HUC8: upstream Colorado HUC8s
+  const n6 = Object.values(B).filter(b=>b.l==="huc6").length;
   const n12 = Object.values(B).filter(b=>b.l==="huc12").length;
+  const noHist = M.products.filter(p=>!M.climAvailable.includes(p));
   const hist = M.climAvailable.length ? `Historical comparison: ${M.climAvailable.map(label).join(", ")} vs own ${M.climPeriod}.` : `Historical medians (${M.climPeriod}) are not loaded yet.`;
-  $("notice").innerHTML = `<span class="tag">Prototype</span><span><b>WY${M.wy} values: ${esc(M.source)}</b>, ${n} of ${nAll} HUC8s (Rio Grande). ${hist} Latest: ${fmtDate(M.dates[M.dates.length-1])}.</span><span class="rep" id="rep-link"></span>`;
+  $("notice").innerHTML = `<span class="tag">Prototype</span><span><b>WY${M.wy} values: ${esc(M.source)}</b>, ${nAll} HUC8s, ${n6} HUC6s${n12?`, ${n12} HUC12s`:""}. ${hist} Latest: ${fmtDate(M.dates[M.dates.length-1])}.</span><span class="rep" id="rep-link"></span>`;
   $("foot").innerHTML = `
-   <div><h4>Products</h4><p>SNODAS (NOAA NOHRSC, 1 km), SWANN / UA SWE (University of Arizona, 800 m) and CU SWE (INSTAAR, University of Colorado, 500 m), resampled to a common 500 m equal-area grid.</p></div>
-   <div><h4>SWEET ensemble</h4><p>A pixel counts as snow-covered when at least ${M.minAgree} products report ≥ ${M.threshold} in of SWE. Inside that area each product's own value is used, including zeros; the ensemble is the mean of the product volumes. Basins without agreed snow are greyed out.</p></div>
-   <div><h4>Boundaries &amp; history</h4><p>The ${nAll} USGS WBD HUC8s that intersect New Mexico plus the upstream Rio Grande and San Juan headwaters. HUC6 totals are the sum of the included HUC8s; HUC6s marked * extend beyond these HUC8s, so their totals do not cover the full HUC6 basin. ${n12?`The HUC12 tab shows ${n12} selected subwatersheds, computed on the same 500 m grid; they are reported on their own and are not part of the HUC8/HUC6 totals. `:""}Each product is compared only with its own ${M.climPeriod} record. Built ${esc(M.built)}.</p></div>`;
+   <div><h4>Products</h4><p>SNODAS (NOAA NOHRSC, 1 km), SWANN / UA SWE (University of Arizona, 800 m) and CU SWE (INSTAAR, University of Colorado, 500 m), resampled to a common 500 m equal-area grid. Updated daily; CU SWE is posted about a day after the date and is provisional until reviewed by CU.</p></div>
+   <div><h4>SWEET ensemble</h4><p>A pixel counts as snow-covered when at least ${M.minAgree} products report ≥ ${M.threshold} in of SWE. Inside that area each product's own value is used, including zeros; the ensemble is the mean of the product volumes. Basins without agreed snow are grayed out.</p></div>
+   <div><h4>Boundaries &amp; history</h4><p>The ${nNM} USGS WBD HUC8s that include part of New Mexico${nUp?` plus ${nUp} Colorado HUC8s in the upper Rio Grande and San Juan basins (${nAll} in all)`:""}. HUC6 totals are the sum of the included HUC8s; HUC6s marked * extend beyond these HUC8s, so their totals do not cover the full HUC6 basin. ${n12?`The HUC12 tab shows ${n12} selected subwatersheds, computed on the same 500 m grid; they are reported on their own and are not part of the HUC8/HUC6 totals. `:""}${M.climAvailable.length?`${M.climAvailable.map(label).join(" and ")} ${M.climAvailable.length>1?"are each":"is"} compared only with ${M.climAvailable.length>1?"their":"its"} own ${M.climPeriod} record${noHist.length?`; ${noHist.map(label).join(" and ")} history will be added`:""}. `:""}Built ${esc(M.built)}.</p></div>`;
 }
 
 // ---------- report archive ----------
@@ -1056,7 +1065,7 @@ const SCOPE = M.reportsScope || {}, SCOPE_DEF = M.reportsScopeDefault || "Statew
 const scopeOf = wy => SCOPE[String(wy)] || SCOPE_DEF;
 const isStatewide = wy => !SCOPE[String(wy)];
 function scopeNote(wy){
-  if(isStatewide(wy)) return `<span class="tag">${esc(SCOPE_DEF)}</span><span>WY${wy} reports cover all SWEET basins in New Mexico, including the upstream Rio Grande and San Juan headwaters.</span>`;
+  if(isStatewide(wy)) return `<span class="tag">${esc(SCOPE_DEF)}</span><span>WY${wy} reports cover all SWEET basins: the HUC8s that include part of New Mexico plus the Colorado HUC8s in the upper Rio Grande and San Juan basins.</span>`;
   const later=Object.keys(SCOPE).map(Number).filter(w=>w>=wy).sort((a,b)=>a-b);
   let last=wy; for(const w of later){ if(w===last||w===last+1) last=w; }       // end of this run of limited years
   return `<span class="tag rg">${esc(scopeOf(wy))} only</span><span>WY${wy} reports, tables and figures cover the ${esc(scopeOf(wy))} only, not the statewide domain shown on this map. Statewide reporting begins in WY${last+1}.</span>`;
