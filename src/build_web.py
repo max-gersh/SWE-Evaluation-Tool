@@ -30,6 +30,7 @@ import shapely
 from src import config as C
 from src.climatology import dowy
 from src.domain import load_domain, load_huc6_full, load_huc12
+from src import report_archive
 
 SIMPLIFY_M = 400          # coverage simplification tolerance (m), topology-safe
 SIMPLIFY_M_HUC12 = 100    # finer for the small HUC12s (tens to a few hundred km2)
@@ -288,6 +289,7 @@ def build(wy, offline=False):
     hist = _hist_years(wy)
     cur_year = _current_year(wy)
     elev = _elev(wy, dates)
+    reports, rep_src = report_archive.load()
     payload = {
         "meta": {
             "wy": wy, "dates": dates, "dowy": [int(x) for x in dowy(pd.to_datetime(dates))],
@@ -298,7 +300,11 @@ def build(wy, offline=False):
             "source": source, "built": datetime.now().strftime("%Y-%m-%d %H:%M"),
             "cities": CITIES, "bandFt": C.ELEV_BAND_FT, "dateProducts": date_products,
             "histEvery": C.BACKFILL_EVERY_N_DAYS,
+            "reportsRepo": f"https://github.com/{C.REPORTS_REPO}" if C.REPORTS_REPO else None,
+            "reportsScope": {str(k): v for k, v in C.REPORTS_SCOPE.items()},
+            "reportsScopeDefault": C.REPORTS_SCOPE_DEFAULT,
         },
+        "reports": reports,
         "elev": elev, "hist": hist, "cur": cur_year,
         "basins": basins, "series": series, "clim": clim, "geo": geo,
     }
@@ -316,7 +322,8 @@ def build(wy, offline=False):
     print(f"Wrote {out} ({out.stat().st_size / 1e6:.2f} MB); climatology: {avail or 'none yet'} "
           f"({len(next(iter(hist.values()))['y']) if hist else 0} WYs); "
           f"elevation bands: {n6} HUC6 / {n8} HUC8 / {n12} HUC12; "
-          f"WY{wy} history-panel days: {cur_txt}")
+          f"WY{wy} history-panel days: {cur_txt}; "
+          f"report archive: {len(reports)} dates ({rep_src})")
     return out
 
 

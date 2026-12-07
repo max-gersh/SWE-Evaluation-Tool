@@ -171,6 +171,48 @@ tr.row td:first-child{color:var(--accent);font-weight:600}
 .foot h4{margin:0 0 3px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .foot p{margin:0;max-width:68ch}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* report archive */
+.btn{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:600;color:var(--accent);white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn svg{width:15px;height:15px;flex:none}
+.notice{flex-wrap:wrap}
+.notice .rep{margin-left:auto;white-space:nowrap}
+.notice a,.arch a{color:var(--accent);font-weight:600;text-decoration:none}
+.notice a:hover,.arch a:hover{text-decoration:underline}
+dialog.arch{width:min(920px,calc(100% - 24px));max-height:min(86vh,900px);padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 18px 48px rgba(0,0,0,.25)}
+dialog.arch::backdrop{background:rgba(10,16,22,.45)}
+.arch-in{display:flex;flex-direction:column;max-height:inherit}
+.arch-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.arch-h h2{margin:0;font-size:18px;font-weight:700}
+.arch-h p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2);max-width:70ch}
+.arch-x{flex:none}
+.arch-wy{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line-2)}
+.arch-note{font-size:12px;color:var(--ink-2);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;flex:1 1 100%}
+.arch-note > span:last-child{flex:1 1 260px}
+.arch-note .tag{flex:none;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:2px 6px}
+.arch-note .tag.rg{color:var(--ink);background:var(--line-2)}
+.arch-b{overflow:auto;padding:4px 18px 8px}
+.arch table{font-size:12.5px}
+.arch td{vertical-align:top;padding:8px}
+.arch td.d{white-space:nowrap;font-weight:600}
+.arch .lk{display:flex;flex-wrap:wrap;gap:4px 12px}
+.arch .lk span{white-space:nowrap}
+.arch .sz{color:var(--muted);font-weight:400;font-size:11px;margin-left:3px}
+.arch tr.cur td{background:var(--accent-soft)}
+.arch .lnk{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer}
+.arch .lnk:hover{text-decoration:underline}
+.arch .lnk:disabled{cursor:progress;color:var(--ink-2);text-decoration:none;font-variant-numeric:tabular-nums}
+.arch .dl-err{font-size:11.5px;color:var(--ink-2);margin-bottom:4px;max-width:46ch}
+@media (max-width:640px){
+  .arch thead{display:none}
+  .arch tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
+  .arch td{display:grid;grid-template-columns:64px 1fr;gap:8px;border:0;padding:3px 0}
+  .arch td.d{display:block;padding-bottom:4px}
+  .arch td[data-h]::before{content:attr(data-h);font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding-top:2px}
+  .arch tr.cur{background:var(--accent-soft)} .arch tr.cur td{background:transparent}
+}
+.arch-f{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:10px 18px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-2)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
 
@@ -190,8 +232,25 @@ tr.row td:first-child{color:var(--accent);font-weight:600}
       </div>
       <div class="field"><label for="metric">Map shows</label><select id="metric"></select></div>
       <div class="field"><label for="date">Date</label><select id="date"></select></div>
+      <button type="button" class="btn" id="arch-open" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3.5h12v2H2zM3 5.5v7h10v-7M6.5 8h3"/></svg>Report archive</button>
     </div>
   </header>
+
+  <dialog class="arch" id="arch" aria-labelledby="arch-t">
+    <div class="arch-in">
+      <div class="arch-h">
+        <div><h2 id="arch-t">Weekly report archive</h2>
+          <p id="arch-sub"></p></div>
+        <button type="button" class="vt arch-x" id="arch-close" title="Close" aria-label="Close">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+      </div>
+      <div class="arch-wy seg-wrap"><div class="seg seg-s" role="group" aria-label="Water year" id="arch-wys"></div>
+        <span class="arch-note" id="arch-note"></span></div>
+      <div class="arch-b" id="arch-body"></div>
+      <div class="arch-f" id="arch-foot"></div>
+    </div>
+  </dialog>
 
   <div class="notice" id="notice"></div>
 
@@ -828,7 +887,7 @@ function initControls(){
   const np_ = i => (M.dateProducts&&M.dateProducts[i]||[]).length;
   dSel.innerHTML = M.dates.map((d,i)=>`<option value="${i}">${fmtDate(d)}${np_(i) && np_(i)<M.products.length?` · ${np_(i)} products`:""}</option>`).join("");
   dSel.value=state.di;
-  dSel.onchange=()=>{state.di=+dSel.value; restyle(); drawLegend(); renderPanel();};
+  dSel.onchange=()=>{state.di=+dSel.value; restyle(); drawLegend(); renderPanel(); repLink();};
   $("yearpick").addEventListener("click",e=>{
     const b=e.target.closest("button"); if(!b||b.disabled) return;
     if(b.dataset.wy) return toggleYear(+b.dataset.wy);
@@ -868,15 +927,144 @@ function initText(){
   const nAll = Object.values(B).filter(b=>b.l==="huc8").length;
   const n12 = Object.values(B).filter(b=>b.l==="huc12").length;
   const hist = M.climAvailable.length ? `Historical comparison: ${M.climAvailable.map(label).join(", ")} vs own ${M.climPeriod}.` : `Historical medians (${M.climPeriod}) are not loaded yet.`;
-  $("notice").innerHTML = `<span class="tag">Prototype</span><span><b>WY${M.wy} values: ${esc(M.source)}</b>, ${n} of ${nAll} HUC8s (Rio Grande). ${hist} Latest: ${fmtDate(M.dates[M.dates.length-1])}.</span>`;
+  $("notice").innerHTML = `<span class="tag">Prototype</span><span><b>WY${M.wy} values: ${esc(M.source)}</b>, ${n} of ${nAll} HUC8s (Rio Grande). ${hist} Latest: ${fmtDate(M.dates[M.dates.length-1])}.</span><span class="rep" id="rep-link"></span>`;
   $("foot").innerHTML = `
    <div><h4>Products</h4><p>SNODAS (NOAA NOHRSC, 1 km), SWANN / UA SWE (University of Arizona, 800 m) and CU SWE (INSTAAR, University of Colorado, 500 m), resampled to a common 500 m equal-area grid.</p></div>
    <div><h4>SWEET ensemble</h4><p>A pixel counts as snow-covered when at least ${M.minAgree} products report ≥ ${M.threshold} in of SWE. Inside that area each product's own value is used, including zeros; the ensemble is the mean of the product volumes. Basins without agreed snow are greyed out.</p></div>
    <div><h4>Boundaries &amp; history</h4><p>The ${nAll} USGS WBD HUC8s that intersect New Mexico plus the upstream Rio Grande and San Juan headwaters. HUC6 totals are the sum of the included HUC8s; HUC6s marked * extend beyond these HUC8s, so their totals do not cover the full HUC6 basin. ${n12?`The HUC12 tab shows ${n12} selected subwatersheds, computed on the same 500 m grid; they are reported on their own and are not part of the HUC8/HUC6 totals. `:""}Each product is compared only with its own ${M.climPeriod} record. Built ${esc(M.built)}.</p></div>`;
 }
 
+// ---------- report archive ----------
+// D.reports: weekly reports in date order (each WY runs Oct -> Sep),[{d, wy, report:[file], tables:[file], figures:[file]}],
+// file = {l: label, u: url, z: bytes, x: extension}; built by src/report_archive.py
+const R = D.reports || [];
+const RBYD = Object.fromEntries(R.map(r=>[r.d, r]));
+const arch = {wy: null};
+const fmtSize = z => !z ? "" : z>=1e6 ? (z/1e6).toFixed(z>=1e7?0:1)+" MB" : Math.max(1,Math.round(z/1e3))+" kB";
+const fileLinks = fs => !fs||!fs.length ? `<span style="color:var(--muted)">—</span>` :
+  `<div class="lk">${fs.map(f=>`<span><a href="${esc(f.u)}" target="_blank" rel="noopener"${f.x!=="pdf"&&f.x!=="csv"?" download":""} title="${esc(f.l)} · ${f.x.toUpperCase()}${f.z?" · "+fmtSize(f.z):""}">${esc(f.l)}</a>${f.x==="zip"&&f.z?`<span class="sz">${fmtSize(f.z)}</span>`:""}</span>`).join("")}</div>`;
+// "All figures" = one zip per date. Dates whose figures are split into several zips
+// (WY2026: SWE maps I/II, difference maps I/II, elevation maps) are merged in the
+// browser: each zip's entries are copied as-is (no decompression) into a new zip
+// under a <yyyymmdd>_Figures/ folder. Needs CORS on the file host (raw.githubusercontent.com).
+function zipEntries(buf){
+  const dv=new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let e=-1; for(let i=buf.length-22; i>=Math.max(0,buf.length-65557); i--) if(dv.getUint32(i,true)===0x06054b50){ e=i; break; }
+  if(e<0) throw new Error("not a zip file");
+  const n=dv.getUint16(e+10,true); let p=dv.getUint32(e+16,true); const out=[];
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50) throw new Error("bad zip directory");
+    const csize=dv.getUint32(p+20,true), lho=dv.getUint32(p+42,true), nl=dv.getUint16(p+28,true);
+    if(csize===0xFFFFFFFF || lho===0xFFFFFFFF) throw new Error("zip64 not supported");
+    const ds = lho+30+dv.getUint16(lho+26,true)+dv.getUint16(lho+28,true);
+    out.push({flags:dv.getUint16(p+8,true)&0x0800, method:dv.getUint16(p+10,true), time:dv.getUint16(p+12,true), date:dv.getUint16(p+14,true),
+      crc:dv.getUint32(p+16,true), csize, usize:dv.getUint32(p+24,true), name:buf.subarray(p+46,p+46+nl), data:buf.subarray(ds,ds+csize)});
+    p += 46+nl+dv.getUint16(p+30,true)+dv.getUint16(p+32,true);
+  }
+  return out;
+}
+function buildZip(entries){
+  const parts=[], cd=[]; let off=0;
+  for(const e of entries){
+    const nl=e.name.length, dir=e.name[nl-1]===47;
+    const h=new Uint8Array(30+nl), v=new DataView(h.buffer);
+    v.setUint32(0,0x04034b50,true); v.setUint16(4,20,true); v.setUint16(6,e.flags,true); v.setUint16(8,e.method,true);
+    v.setUint16(10,e.time,true); v.setUint16(12,e.date,true); v.setUint32(14,e.crc,true); v.setUint32(18,e.csize,true);
+    v.setUint32(22,e.usize,true); v.setUint16(26,nl,true); h.set(e.name,30);
+    const c=new Uint8Array(46+nl), w=new DataView(c.buffer);
+    w.setUint32(0,0x02014b50,true); w.setUint16(4,20,true); w.setUint16(6,20,true); w.setUint16(8,e.flags,true); w.setUint16(10,e.method,true);
+    w.setUint16(12,e.time,true); w.setUint16(14,e.date,true); w.setUint32(16,e.crc,true); w.setUint32(20,e.csize,true); w.setUint32(24,e.usize,true);
+    w.setUint16(28,nl,true); w.setUint32(38,dir?0x10:0,true); w.setUint32(42,off,true); c.set(e.name,46);
+    parts.push(h, e.data); cd.push(c); off += h.length + e.data.length;
+  }
+  const cds=cd.reduce((a,c)=>a+c.length,0);
+  if(off+cds>0xFFFFFFFF || entries.length>0xFFFF) throw new Error("combined zip too large");
+  const z=new Uint8Array(22), y=new DataView(z.buffer);
+  y.setUint32(0,0x06054b50,true); y.setUint16(8,entries.length,true); y.setUint16(10,entries.length,true); y.setUint32(12,cds,true); y.setUint32(16,off,true);
+  return new Blob([...parts, ...cd, z], {type:"application/zip"});
+}
+async function fetchBytes(url, onBytes){
+  const r=await fetch(url); if(!r.ok) throw new Error(`HTTP ${r.status}`);
+  const rd=r.body.getReader(), chunks=[]; let n=0;
+  for(;;){ const {done,value}=await rd.read(); if(done) break; chunks.push(value); n+=value.length; onBytes(value.length); }
+  const out=new Uint8Array(n); let o=0; for(const c of chunks){ out.set(c,o); o+=c.length; } return out;
+}
+async function downloadFigures(r, btn){
+  const fs=r.figures, total=fs.reduce((a,f)=>a+(f.z||0),0), root=r.d.replace(/-/g,"")+"_Figures";
+  const lab=btn.innerHTML; let got=0;
+  btn.disabled=true; btn.setAttribute("aria-busy","true");
+  const show=()=>{ btn.textContent = `Preparing… ${total?Math.min(99,Math.round(100*got/total)):0}%`; }; show();
+  try{
+    const enc=new TextEncoder(), pre=enc.encode(root+"/"), all=[{flags:0,method:0,time:0,date:33,crc:0,csize:0,usize:0,name:pre,data:new Uint8Array(0)}];
+    for(const f of fs){
+      const buf=await fetchBytes(f.f||f.u, n=>{ got+=n; show(); });
+      for(const e of zipEntries(buf)){ const nm=new Uint8Array(pre.length+e.name.length); nm.set(pre); nm.set(e.name,pre.length); all.push({...e, name:nm}); }
+    }
+    saveBlob(buildZip(all), root+".zip");
+    btn.innerHTML=lab;
+  }catch(err){
+    console.error("SWEET figures download:", err);
+    const cell=btn.closest("td");      // fall back to the individual figure sets
+    cell.innerHTML = `<div class="dl-err">Couldn't combine the figure sets (${esc(err.message)}). Download them one by one:</div>${fileLinks(fs)}`;
+    return;
+  }finally{ btn.disabled=false; btn.removeAttribute("aria-busy"); }
+}
+function figCell(r){
+  const fs=r.figures||[]; if(!fs.length) return fileLinks([]);
+  const total=fs.reduce((a,f)=>a+(f.z||0),0);
+  const t=`${fs.length} figure set${fs.length>1?"s":""}: ${fs.map(f=>f.l).join(", ")}`;
+  if(fs.length===1) return `<div class="lk"><span><a href="${esc(fs[0].u)}" download title="${esc(t)}">All figures (zip)</a><span class="sz">${fmtSize(total)}</span></span></div>`;
+  return `<div class="lk"><span><button type="button" class="lnk" data-figs="${r.d}" title="${esc(t)}">All figures (zip)</button><span class="sz">${fmtSize(total)}</span></span></div>`;
+}
+
+// coverage of each WY's reports (config REPORTS_SCOPE); e.g. WY2025-26 Rio Grande only, statewide after
+const SCOPE = M.reportsScope || {}, SCOPE_DEF = M.reportsScopeDefault || "Statewide";
+const scopeOf = wy => SCOPE[String(wy)] || SCOPE_DEF;
+const isStatewide = wy => !SCOPE[String(wy)];
+function scopeNote(wy){
+  if(isStatewide(wy)) return `<span class="tag">${esc(SCOPE_DEF)}</span><span>WY${wy} reports cover all SWEET basins in New Mexico, including the upstream Rio Grande and San Juan headwaters.</span>`;
+  const later=Object.keys(SCOPE).map(Number).filter(w=>w>=wy).sort((a,b)=>a-b);
+  let last=wy; for(const w of later){ if(w===last||w===last+1) last=w; }       // end of this run of limited years
+  return `<span class="tag rg">${esc(scopeOf(wy))} only</span><span>WY${wy} reports, tables and figures cover the ${esc(scopeOf(wy))} only, not the statewide domain shown on this map. Statewide reporting begins in WY${last+1}.</span>`;
+}
+function repLink(){
+  const el=$("rep-link"); if(!el) return;
+  const r=RBYD[M.dates[state.di]], pdf=r&&r.report&&r.report[0];
+  el.innerHTML = pdf ? `Weekly report for ${fmtDate(r.d,false)}${isStatewide(r.wy)?"":` (${esc(scopeOf(r.wy))} only)`}: <a href="${esc(pdf.u)}" target="_blank" rel="noopener">PDF</a> · <a href="#" data-arch="${r.d}">all files</a>` : "";
+}
+function renderArchive(){
+  const wys=[...new Set(R.map(r=>r.wy))].sort((a,b)=>a-b);
+  $("arch-wys").innerHTML = wys.map(w=>`<button type="button" data-wy="${w}" aria-pressed="${w===arch.wy}" title="WY${w}: ${esc(isStatewide(w)?SCOPE_DEF:scopeOf(w)+" only")}">WY${w}</button>`).join("");
+  $("arch-note").innerHTML = scopeNote(arch.wy);
+  const rows=R.filter(r=>r.wy===arch.wy).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0), cur=M.dates[state.di];   // Oct -> Sep
+  $("arch-body").innerHTML = `<div class="tblwrap"><table><thead><tr><th>Report date</th><th>Report</th><th>Tables</th><th>Figures</th></tr></thead><tbody>${
+    rows.map(r=>`<tr id="arch-${r.d}"${r.d===cur?' class="cur"':""}><td class="d">${fmtDate(r.d)}</td><td data-h="Report">${fileLinks(r.report)}</td><td data-h="Tables">${fileLinks(r.tables)}</td><td data-h="Figures">${figCell(r)}${r.other&&r.other.length?fileLinks(r.other):""}</td></tr>`).join("")
+  }</tbody></table></div>`;
+}
+function openArchive(day){
+  arch.wy = day&&RBYD[day] ? RBYD[day].wy : (arch.wy ?? Math.max(...R.map(r=>r.wy)));   // default: latest WY
+  renderArchive();
+  const dlg=$("arch"); if(dlg.showModal){ if(!dlg.open) dlg.showModal(); } else dlg.setAttribute("open","");
+  const row = day && $("arch-"+day);
+  if(row) row.scrollIntoView({block:"center"}); else $("arch-body").scrollTop=0;
+}
+function initArchive(){
+  if(!R.length) return;
+  const repo=M.reportsRepo, n=R.length, wys=[...new Set(R.map(r=>r.wy))].sort();
+  $("arch-sub").textContent = `${n} weekly SWEET reports, WY${wys[0]}${wys.length>1?"–WY"+wys[wys.length-1]:""}. Reports and CSV tables open on GitHub; Excel workbooks and zipped figure and table sets download directly.`;
+  $("arch-foot").innerHTML = repo ? `<span>Files are kept in the <a href="${esc(repo)}" target="_blank" rel="noopener">SWE-Evaluation-Tool_REPORTS</a> repository on GitHub.</span><a href="${esc(repo)}" target="_blank" rel="noopener">Browse all files on GitHub ↗</a>` : "";
+  $("arch-open").hidden=false;
+  $("arch-open").onclick=()=>openArchive(RBYD[M.dates[state.di]] ? M.dates[state.di] : null);
+  $("arch-close").onclick=()=>$("arch").close ? $("arch").close() : $("arch").removeAttribute("open");
+  $("arch").addEventListener("click",e=>{ if(e.target===$("arch")) $("arch").close(); });   // click on backdrop
+  $("arch-wys").addEventListener("click",e=>{ const b=e.target.closest("[data-wy]"); if(!b) return; arch.wy=+b.dataset.wy; renderArchive(); $("arch-body").scrollTop=0; });
+  $("arch-body").addEventListener("click",e=>{ const b=e.target.closest("[data-figs]"); if(b && !b.disabled) downloadFigures(RBYD[b.dataset.figs], b); });
+  $("notice").addEventListener("click",e=>{ const a=e.target.closest("[data-arch]"); if(!a) return; e.preventDefault(); openArchive(a.dataset.arch); });
+  repLink();
+}
+
 // ---------- boot ----------
-initText(); initControls(); initTools(); drawDecor();
+initText(); initControls(); initTools(); initArchive(); drawDecor();
 fit(); showLevel(); drawLegend();
 select(S["130100"]? "130100" : Object.keys(S)[0]);
 window.addEventListener("resize",()=>{ map.invalidateSize(); });

@@ -31,6 +31,17 @@ STATS_DIR = DATA_DIR / "stats"              # daily basin statistics (parquet)
 CLIM_DIR = DATA_DIR / "climatology"         # per-product day-of-WY climatology
 WEB_DIR = BASE_DIR / "web"
 
+# Archived weekly reports (separate GitHub repo), linked from the explorer's
+# "Report archive" panel. Set REPORTS_REPO = None to leave the panel out.
+REPORTS_REPO = "max-gersh/SWE-Evaluation-Tool_REPORTS"
+REPORTS_BRANCH = "main"
+REPORTS_LOCAL = None                         # optional local clone, used if the GitHub API is unreachable
+REPORTS_CACHE = DATA_DIR / "reports_index.json"   # last good listing (offline fallback)
+# Spatial coverage of the archived reports, by water year; years not listed use
+# REPORTS_SCOPE_DEFAULT. Shown as a note in the archive panel.
+REPORTS_SCOPE = {2025: "Rio Grande Basin", 2026: "Rio Grande Basin"}
+REPORTS_SCOPE_DEFAULT = "Statewide"
+
 # ---------------------------------------------------------------------------
 # Analysis grid
 # ---------------------------------------------------------------------------
